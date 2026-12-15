@@ -85,7 +85,10 @@ flowchart TD
 │   │   ├── browserLauncher.ts
 │   │   ├── stealthChrome.ts
 │   │   ├── credentials.ts
-│   │   └── properties.ts
+│   │   ├── properties.ts
+│   │   ├── articlePath.ts
+│   │   ├── cookies.ts
+│   │   └── scenarioState.ts
 │   └── data/
 │       └── test-data.properties
 ├── tests/unit/
@@ -113,10 +116,11 @@ export interface EnvConfig {
   parallel: number;      // PARALLEL, default 2
   stepTimeoutMs: number; // STEP_TIMEOUT_MS, default 60000
 }
-export function loadConfig(env?: NodeJS.ProcessEnv): EnvConfig;
+export function loadConfig(env?: NodeJS.ProcessEnv): EnvConfig; // parses env, uncached
+export function getConfig(): EnvConfig;                          // parses process.env once, then reuses it
 ```
 
-`dotenv` loads `.env` before `loadConfig` runs.
+`dotenv` loads `.env` before `loadConfig` runs. `timeoutMs`, `parallel` and `stepTimeoutMs` must be at least 1; `retry` may be 0. Runtime code and `cucumber.js` call `getConfig()`; unit tests call `loadConfig(env)`.
 
 ### profiles.ts (Req 3)
 
@@ -179,6 +183,11 @@ Routes for TC-019 are registered with `this.session.context.route(...)`, so they
 ### cucumber.js (Req 2.6)
 
 ```js
+// Load the same typed config the tests use, so env parsing has one source of truth.
+require('ts-node/register');
+const { getConfig } = require('./src/support/config');
+const { retry, parallel } = getConfig();
+
 module.exports = {
   default: {
     requireModule: ['ts-node/register'],
@@ -191,8 +200,8 @@ module.exports = {
       'message:reports/messages.ndjson'
     ],
     tags: 'not @blocked',
-    retry: Number(process.env.RETRY ?? 1),
-    parallel: Number(process.env.PARALLEL ?? 2)
+    retry,
+    parallel
   }
 };
 ```
@@ -201,7 +210,7 @@ The `message` formatter keeps every attempt, which the Flaky_Summary needs. `pub
 
 ### Page Objects (Req 5)
 
-`BasePage` takes a `Page` and `ViewportProfile`. It exposes `profileName`, `goto(path)`, `title()`, and `waitForLoad()`. `HomePage extends BasePage` adds `open()` and `getTitle()`. Locators live only in Page_Objects.
+`BasePage` takes a `Page` and `ViewportProfile`. It exposes `profileName`, `goto(path)`, `title()`, and `waitForLoad()`. `goto` passes relative paths to Playwright, which resolves them against the context `baseURL` (set from `BASE_URL` by the browser launchers), so page objects do not read the environment. Article-URL detection is shared through `support/articlePath.ts`. `HomePage extends BasePage` adds `open()` and `getTitle()`. Locators live only in Page_Objects.
 
 ### Locator strategy (Req 12)
 
@@ -244,7 +253,7 @@ Rules:
 | Isolation | One browser and one context per scenario attempt. A new World per scenario. Read-only Properties_Store. Login happens inside the scenario's context and is logged out in `After`. |
 | Parallel execution | `PARALLEL` (default 2) maps to Cucumber `parallel`. Each Parallel_Worker is a separate Node process with its own browser. Scenarios share no state, so any order works. The default stays low to avoid rate limiting by kumparan.com. Stealth_Mode picks a free port and a temp user data directory per Chrome, so workers do not collide. |
 | Data cleanup | `After` logs out if needed, saves or discards the trace, and closes the session. Stealth_Mode removes the temp directory. Cleanup errors are logged and never mask the result. Nothing is written to the site except a login session. |
-| Timeouts | `TIMEOUT_MS` (default 30000) for Playwright actions, navigation, and assertions. `STEP_TIMEOUT_MS` (default 60000) for each Cucumber step. Waits use auto-waiting assertions or `expect.poll`, never fixed sleeps. TC-027 polls the link count after each scroll. |
+| Timeouts | `TIMEOUT_MS` (default 30000) for Playwright actions, navigation, and assertions. `STEP_TIMEOUT_MS` (default 60000) for each Cucumber step, set once with `setDefaultTimeout` in `hooks.ts`. Waits use auto-waiting assertions or `expect.poll`, never fixed sleeps. TC-027 polls the link count after each scroll. |
 | Retries | `RETRY` (default 1) maps to Cucumber `retry`. Each retry runs in a new World and a new browser. CI can raise `RETRY` without code changes. |
 | Flaky tests | TC-003, TC-021, and TC-027 carry `@flaky`. On failure, the screenshot and Playwright trace are attached. After the run, `npm run flaky` reads `reports/messages.ndjson` and prints the Flaky_Summary: each scenario that failed and then passed, with its `@TC-xxx` tag and attempt count. A flaky pass is reported, not hidden. A test that stays flaky is fixed or moved to `@blocked` with a reason. |
 
@@ -266,7 +275,6 @@ The function groups `testCaseStarted` envelopes by pickle id and takes the resul
 | `test:mobile` | `PROFILE=mobile cucumber-js` |
 | `test:stealth` | `STEALTH=true cucumber-js` |
 | `test:tag` | `cucumber-js --tags` |
-| `test:parallel` | `PARALLEL=4 cucumber-js` |
 | `flaky` | `ts-node scripts/flakySummary.ts` |
 | `unit` | `vitest run` |
 
@@ -388,7 +396,7 @@ The user agent strings above are sample values. The implementation uses the Play
 | Trace save failure | Logged; the screenshot attachment still happens. |
 | `data-qa-id` missing on a profile | `qaOr` falls back; the Locator_Map records it. |
 | Missing or unreadable `messages.ndjson` | `npm run flaky` prints that no run data was found and exits 0. |
-| Invalid `PARALLEL` or `STEP_TIMEOUT_MS` | `loadConfig` falls back to the default. |
+| Invalid `TIMEOUT_MS`, `PARALLEL` or `STEP_TIMEOUT_MS` (including 0) | `loadConfig` falls back to the default. |
 
 ## Correctness Properties
 

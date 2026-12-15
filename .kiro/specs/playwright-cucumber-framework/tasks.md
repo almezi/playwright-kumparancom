@@ -85,7 +85,7 @@ Build the TypeScript project skeleton, then the support modules, then the page o
   - [x] 8.4 Extend config and runner settings for parallel runs and timeouts
     - Add `PARALLEL` (default 2) and `STEP_TIMEOUT_MS` (default 60000) to `config.ts` with fallback on invalid values, and add both to `.env.example`
     - Update `cucumber.js`: add `parallel` and the `message:reports/messages.ndjson` format, and remove `publishQuiet`
-    - Add the npm scripts `test:parallel` and `flaky`
+    - Add the npm script `flaky` (a `test:parallel` script was added here and later removed; `PARALLEL` covers it)
     - Extend `config.test.ts` for the new settings
     - _Requirements: 14.1, 14.2, 14.4, 14.5_
   - [x] 8.5 Harden the Scenario_Fixture in `world.ts` and `hooks.ts`
@@ -154,7 +154,9 @@ Build the TypeScript project skeleton, then the support modules, then the page o
 - Tasks 1 to 7 are complete. Task 8 changes some of their files (`hooks.ts`, `world.ts`, `BasePage.ts`, `config.ts`, `cucumber.js`) to meet Requirements 12 to 14.
 - Task 10 replaces the old tasks 8.1 to 8.9. Its files for 10.1 to 10.5 exist but were never verified.
 - Cucumber stays as the BDD layer on the Playwright library. Its hooks and World act as the fixtures.
-- `setDefaultTimeout(STEP_TIMEOUT_MS)` now runs at module level in `hooks.ts`. Inside `BeforeAll` it was applied too late, so steps kept Cucumber's 5-second default.
+- `setDefaultTimeout(STEP_TIMEOUT_MS)` runs at module level in `hooks.ts`. Inside `BeforeAll` it was applied too late, so steps kept Cucumber's 5-second default. Step files no longer set their own timeouts.
+- Config is parsed once through `getConfig()`, and `cucumber.js` reads `retry` and `parallel` from it.
+- Dependencies were upgraded to current stable versions (Playwright 1.66, Cucumber 13, Vitest 5, TypeScript 6.0). TypeScript stays below 7 because `ts-node` needs the JS compiler API. Tooling packages live in `devDependencies`.
 - `@blocked` scenarios are TC-008 and TC-026. Both need a login that Cloudflare Turnstile prevents in automated browsers. Run them manually with `--tags "@TC-008"`.
 - `reports/messages.ndjson` is overwritten on each run, so `npm run flaky` reflects only the latest run.
 - Open items: fill in the original IDs for TC-035 and TC-036 and the per-case reasons for the manual cases in the README.

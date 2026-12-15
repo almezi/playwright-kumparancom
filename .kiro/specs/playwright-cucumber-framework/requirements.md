@@ -232,7 +232,7 @@ This feature creates a test automation project for kumparan.com. It uses Playwri
 #### Acceptance Criteria
 
 1. THE Framework SHALL read a `PARALLEL` setting for the number of Parallel_Workers, with a default of 2, and pass it to the Cucumber `parallel` option.
-2. THE Framework SHALL provide an npm script `test:parallel` that runs all scenarios with Parallel_Workers.
+2. THE Framework SHALL run scenarios with Parallel_Workers through the default Cucumber profile, controlled by `PARALLEL`.
 3. WHILE scenarios run in parallel, THE Framework SHALL launch a separate browser in each Parallel_Worker.
 4. THE Framework SHALL apply `TIMEOUT_MS` as the default timeout for Playwright actions, navigation, and assertions.
 5. THE Framework SHALL read a `STEP_TIMEOUT_MS` setting, with a default of 60000, and apply it as the Cucumber step timeout.
