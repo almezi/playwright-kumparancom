@@ -1,0 +1,26 @@
+{
+  "name": "playwright-kumparancom",
+  "version": "1.0.0",
+  "description": "Playwright and Cucumber test framework for kumparan.com",
+  "private": true,
+  "scripts": {
+    "test": "cucumber-js",
+    "test:desktop": "cross-env PROFILE=desktop cucumber-js",
+    "test:mobile": "cross-env PROFILE=mobile cucumber-js",
+    "test:stealth": "cross-env STEALTH=true cucumber-js",
+    "test:parallel": "cucumber-js --parallel 2",
+    "flaky": "ts-node scripts/flakySummary.ts",
+    "test:tag": "cucumber-js --tags",
+    "unit": "vitest run"
+  },
+  "dependencies": {
+    "@cucumber/cucumber": "^11.0.0",
+    "@types/node": "^22.7.0",
+    "cross-env": "^7.0.3",
+    "dotenv": "^16.4.5",
+    "playwright": "^1.48.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
