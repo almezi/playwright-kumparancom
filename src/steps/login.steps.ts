@@ -1,12 +1,12 @@
 import { Given, When, Then } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { LoginPage } from '../pages/LoginPage';
-import { loadConfig } from '../support/config';
+import { getConfig } from '../support/config';
 import { getCredentials } from '../support/credentials';
 import type { CustomWorld } from '../support/world';
 
 // setDefaultTimeout in hooks.ts is applied too late, so set the step timeout explicitly.
-const STEP = { timeout: loadConfig().stepTimeoutMs };
+const STEP = { timeout: getConfig().stepTimeoutMs };
 
 const loginPage = (w: CustomWorld) => new LoginPage(w.page, w.profile);
 

@@ -2,11 +2,11 @@
 import { When, Then } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { HomePage } from '../pages/HomePage';
-import { loadConfig } from '../support/config';
+import { getConfig } from '../support/config';
 import type { CustomWorld } from '../support/world';
 
 // Immutable settings read once; explicit step timeouts so these steps never fall back to Cucumber's 5 s default.
-const { timeoutMs, stepTimeoutMs } = loadConfig();
+const { timeoutMs, stepTimeoutMs } = getConfig();
 const STEP = { timeout: stepTimeoutMs };
 
 const linkCountBefore = new WeakMap<CustomWorld, number>();

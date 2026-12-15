@@ -49,6 +49,10 @@ describe('loadConfig', () => {
     expect(cfg.retry).toBe(1);
   });
 
+  it('falls back for TIMEOUT_MS=0 or negative so Playwright timeouts stay enabled', () => {
+    for (const bad of ['0', '-1']) expect(loadConfig({ TIMEOUT_MS: bad }).timeoutMs).toBe(30000);
+  });
+
   it('falls back for invalid PARALLEL and STEP_TIMEOUT_MS', () => {
     for (const bad of ['abc', '0', '-1', '']) {
       const cfg = loadConfig({ PARALLEL: bad, STEP_TIMEOUT_MS: bad });

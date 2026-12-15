@@ -1,5 +1,5 @@
 import type { Locator, Page, Response } from 'playwright';
-import { loadConfig } from '../support/config';
+import { getConfig } from '../support/config';
 import type { ProfileName, ViewportProfile } from '../support/profiles';
 
 export type QaId = string | { desktop: string; mobile: string };
@@ -26,7 +26,7 @@ export class BasePage {
   }
 
   async goto(path: string): Promise<Response | null> {
-    const url = /^https?:\/\//i.test(path) ? path : new URL(path, loadConfig().baseUrl).toString();
+    const url = /^https?:\/\//i.test(path) ? path : new URL(path, getConfig().baseUrl).toString();
     return this.page.goto(url, { waitUntil: 'domcontentloaded' });
   }
 

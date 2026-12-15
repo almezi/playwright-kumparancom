@@ -2,7 +2,7 @@ import { Before, After, BeforeAll, Status, setDefaultTimeout } from '@cucumber/c
 import { selectors } from 'playwright';
 import * as fs from 'fs';
 import * as path from 'path';
-import { loadConfig, type EnvConfig } from './config';
+import { getConfig, type EnvConfig } from './config';
 import { getProfile, type ViewportProfile } from './profiles';
 import { getCredentials } from './credentials';
 import { launchSession } from './browserLauncher';
@@ -13,7 +13,7 @@ let config: EnvConfig;
 let profile: ViewportProfile;
 
 // Must run at module load: Cucumber reads the default timeout when steps are defined/run, before BeforeAll.
-setDefaultTimeout(loadConfig().stepTimeoutMs);
+setDefaultTimeout(getConfig().stepTimeoutMs);
 
 const TRACE_DIR = path.join('reports', 'traces');
 
@@ -40,7 +40,7 @@ async function logoutIfPossible(world: CustomWorld): Promise<void> {
 
 BeforeAll(function () {
   selectors.setTestIdAttribute('data-qa-id');
-  config = loadConfig();
+  config = getConfig();
   profile = getProfile(config.profile);
 });
 

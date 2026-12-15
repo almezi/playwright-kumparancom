@@ -4,7 +4,7 @@ import type { ProfileName } from './profiles';
 export interface EnvConfig {
   baseUrl: string; // BASE_URL, default https://kumparan.com
   headless: boolean; // HEADLESS, default true
-  timeoutMs: number; // TIMEOUT_MS, default 30000
+  timeoutMs: number; // TIMEOUT_MS, default 30000 (>= 1)
   profile: ProfileName; // PROFILE, default desktop
   stealth: boolean; // STEALTH, default false
   chromePath?: string; // CHROME_PATH, optional override
@@ -43,7 +43,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): EnvConfig {
   return {
     baseUrl: env.BASE_URL?.trim() || 'https://kumparan.com',
     headless: parseBool(env.HEADLESS, true),
-    timeoutMs: parseIntOr(env.TIMEOUT_MS, 30000),
+    timeoutMs: parsePositiveInt(env.TIMEOUT_MS, 30000),
     profile,
     stealth: parseBool(env.STEALTH, false),
     chromePath: chromePath ? chromePath : undefined,
@@ -51,4 +51,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): EnvConfig {
     parallel: parsePositiveInt(env.PARALLEL, 2),
     stepTimeoutMs: parsePositiveInt(env.STEP_TIMEOUT_MS, 60000),
   };
+}
+
+let cached: EnvConfig | undefined;
+
+/** Returns the config parsed once from process.env and reused by every caller. */
+export function getConfig(): EnvConfig {
+  return (cached ??= loadConfig());
 }

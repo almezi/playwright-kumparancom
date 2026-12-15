@@ -1,11 +1,11 @@
 import { When, Then } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { ChannelPage } from '../pages/ChannelPage';
-import { loadConfig } from '../support/config';
+import { getConfig } from '../support/config';
 import type { CustomWorld } from '../support/world';
 
 // Explicit step timeout so Playwright waits (TIMEOUT_MS) are not cut off by Cucumber's 5 s default.
-const STEP = { timeout: loadConfig().stepTimeoutMs };
+const STEP = { timeout: getConfig().stepTimeoutMs };
 
 When('I open the channel named {string}', STEP, async function (this: CustomWorld, name: string) {
   assert.ok(this.props.getList('channels').includes(name), `Channel "${name}" is not in property "channels"`);
