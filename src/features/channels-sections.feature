@@ -1,6 +1,6 @@
 Feature: Channels and sections
 
-  @TC-010 @P1
+  @TC-010 @P1 @sanity
   Scenario Outline: Channel pages load
     When I open the channel named "<channel>"
     Then the response status should be 200
@@ -19,7 +19,7 @@ Feature: Channels and sections
       | woman         |
       | bolanita      |
 
-  @TC-011 @P1
+  @TC-011 @P1 @regression
   Scenario Outline: Section pages load
     When I open the section path "<section>"
     Then the response status should be 200
@@ -34,7 +34,7 @@ Feature: Channels and sections
       | /audio-story   |
       | /opini-cerita  |
 
-  @TC-016 @P1
+  @TC-016 @P1 @regression
   Scenario: Unknown page shows not found
     When I open the path "notfound.path"
     Then the response status should be 404

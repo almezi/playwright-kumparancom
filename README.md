@@ -41,7 +41,7 @@ cp .env.example .env   # then adjust values
 
 Reports are written to `reports/`: `cucumber.html`, `cucumber.json`, `messages.ndjson`, failure traces in `reports/traces/`, and `flaky.json` after `npm run flaky`.
 
-Scenario tags: `@TC-xxx` (test case ID), `@P0`/`@P1`/`@P2` (priority), `@desktop`/`@mobile` (run only with that profile), `@flaky`, `@requires-account`, `@blocked`.
+Scenario tags: `@TC-xxx` (test case ID), `@P0`/`@P1`/`@P2` (priority), `@desktop`/`@mobile` (run only with that profile), `@sanity`/`@regression`/`@integration` (test type, one per scenario), `@flaky`, `@requires-account`, `@blocked`. For example, `npm run test:tag -- "@sanity"`.
 
 ## Profiles
 
