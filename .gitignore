@@ -1,3 +1,23 @@
 node_modules/
 reports/
 .env
+
+# Environment variants (keep the example)
+.env.*
+!.env.example
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Build and test output
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
