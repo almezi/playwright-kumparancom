@@ -12,19 +12,19 @@ npx playwright install chromium
 cp .env.example .env   # then adjust values
 ```
 
-`.env` is git-ignored. Settings are read from environment variables (and `.env`), with these defaults:
+`.env` is git-ignored. Settings are read from environment variables (and `.env`) by `src/support/config.ts`, the single source for both the tests and `cucumber.js`. Invalid values fall back to these defaults:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `BASE_URL` | `https://kumparan.com` | Site under test |
 | `HEADLESS` | `true` | Run the browser without a window |
-| `TIMEOUT_MS` | `30000` | Default timeout for Playwright actions, navigation and assertions |
-| `STEP_TIMEOUT_MS` | `60000` | Cucumber step timeout |
+| `TIMEOUT_MS` | `30000` | Default timeout for Playwright actions, navigation and assertions (at least 1) |
+| `STEP_TIMEOUT_MS` | `60000` | Cucumber step timeout (at least 1) |
 | `PROFILE` | `desktop` | `desktop` or `mobile` |
 | `STEALTH` | `false` | `true` attaches to a real Chrome over CDP |
 | `CHROME_PATH` | empty | Chrome executable path, used when `STEALTH=true` |
 | `RETRY` | `1` | Retries of a failed scenario |
-| `PARALLEL` | `2` | Number of Cucumber workers |
+| `PARALLEL` | `2` | Number of Cucumber workers (at least 1) |
 | `KQ_EMAIL`, `KQ_PASSWORD` | empty | Credentials for `@requires-account` scenarios |
 
 ## Run commands
@@ -81,7 +81,7 @@ TC-026 (kumparanPLUS paywall with a free account) is tagged `@blocked` and `@req
 
 ## Locator strategy
 
-Page objects in `src/pages` locate elements in this order:
+Page objects in `src/pages` navigate with paths relative to `BASE_URL` (set as the context `baseURL`) and locate elements in this order:
 
 1. `data-qa-id`. The Playwright test id attribute is set to `data-qa-id` before any scenario runs, so `BasePage.qa(id)` is `page.getByTestId(id)`.
 2. When an element has no `data-qa-id`, the first applicable entry of the fallback chain: ARIA role with accessible name, label or placeholder, visible text, a stable attribute (`href`, `name`, `type`, meta `property`), then scoped CSS.
@@ -98,7 +98,7 @@ The per-page, per-profile list of elements, ids and fallbacks is in [docs/locato
 
 **Isolation and data cleanup.** Each scenario gets its own World, browser, and context with no cookies, local storage, or session storage. Network routes are registered on that scenario's context only. A scenario that logs in does so inside its own context and logs out in `After` before the context closes. In `After`, each cleanup step (logout, tracing, context, browser, temporary directory) runs in its own `try`, so one failure does not skip the others, whether the scenario passed or failed. In stealth mode each scenario starts its own Chrome with its own debugging port and temporary user data directory, and both are removed afterward.
 
-**Timeouts.** `TIMEOUT_MS` (default 30000) is the default for Playwright actions, navigation and assertions. `STEP_TIMEOUT_MS` (default 60000) is the Cucumber step timeout. Invalid values fall back to the defaults. Steps wait with auto-waiting or polling assertions (`expect.poll`) and never use fixed sleeps.
+**Timeouts.** `TIMEOUT_MS` (default 30000) is the default for Playwright actions, navigation and assertions. `STEP_TIMEOUT_MS` (default 60000) is the Cucumber step timeout, set once with `setDefaultTimeout` in `src/support/hooks.ts`; step definitions do not set their own. Invalid values, and `0`, fall back to the defaults. Steps wait with auto-waiting or polling assertions (`expect.poll`) and never use fixed sleeps.
 
 **Retries.** A failed scenario is retried up to `RETRY` times (default 1), each time in a new fixture. On failure the report gets a screenshot and a Playwright trace (also saved under `reports/traces/`). Open a trace with `npx playwright show-trace <file>`.
 
@@ -146,7 +146,8 @@ Limits:
 src/features   Gherkin feature files
 src/steps      step definitions (no raw locators)
 src/pages      page objects
-src/support    config, profiles, properties, credentials, browser launchers, world, hooks
+src/support    config, profiles, properties, credentials, browser launchers, world, hooks,
+               shared helpers (articlePath, cookies, scenarioState)
 src/data       test-data.properties
 scripts        flakySummary.ts
 tests/unit     Vitest unit tests
