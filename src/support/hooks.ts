@@ -5,6 +5,7 @@ import * as path from 'path';
 import { getConfig, type EnvConfig } from './config';
 import { getProfile, type ViewportProfile } from './profiles';
 import { getCredentials } from './credentials';
+import { LoginPage } from '../pages/LoginPage';
 import { launchSession } from './browserLauncher';
 import type { CustomWorld } from './world';
 
@@ -12,30 +13,13 @@ import type { CustomWorld } from './world';
 let config: EnvConfig;
 let profile: ViewportProfile;
 
-// Must run at module load: Cucumber reads the default timeout when steps are defined/run, before BeforeAll.
+// The one step/hook timeout. Steps must not set their own; support files load before steps.
 setDefaultTimeout(getConfig().stepTimeoutMs);
 
 const TRACE_DIR = path.join('reports', 'traces');
 
-// Resolved at runtime so this file compiles before LoginPage exists (task 10.6).
-const LOGIN_PAGE_MODULE = '../pages/LoginPage';
-
 function safeName(s: string): string {
   return s.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || 'scenario';
-}
-
-async function logoutIfPossible(world: CustomWorld): Promise<void> {
-  let mod: { LoginPage?: new (page: unknown, profile: unknown) => { logout?: () => Promise<void> } };
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    mod = require(LOGIN_PAGE_MODULE);
-  } catch {
-    return; // LoginPage not added yet
-  }
-  const login = mod.LoginPage ? new mod.LoginPage(world.page, world.profile) : undefined;
-  if (login && typeof login.logout === 'function') {
-    await login.logout();
-  }
 }
 
 BeforeAll(function () {
@@ -78,7 +62,7 @@ After(async function (this: CustomWorld, scenario) {
   // 1. Log out
   if (this.loggedIn && this.page) {
     try {
-      await logoutIfPossible(this);
+      await new LoginPage(this.page, this.profile).logout();
     } catch (err) {
       console.error('Failed to log out:', err);
     }

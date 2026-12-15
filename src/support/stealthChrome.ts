@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
-import { chromium, Browser } from 'playwright';
+import { chromium, type Browser, type BrowserContext } from 'playwright';
 import type { EnvConfig } from './config';
 import type { ViewportProfile } from './profiles';
 import type { BrowserSession } from './browserLauncher';
@@ -63,11 +63,13 @@ function getFreePort(): Promise<number> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function waitForCdp(port: number, chrome: ChildProcess): Promise<void> {
+async function waitForCdp(port: number, chrome: ChildProcess, spawnError: () => Error | undefined): Promise<void> {
   const url = `http://127.0.0.1:${port}/json/version`;
   const deadline = Date.now() + READY_TIMEOUT_MS;
   let lastError: unknown = new Error('no attempt made');
   while (Date.now() < deadline) {
+    const failed = spawnError();
+    if (failed) throw failed; // e.g. a bad CHROME_PATH: no point polling for 15 s
     if (chrome.exitCode !== null) {
       throw new Error(`Chrome exited early with code ${chrome.exitCode}`);
     }
@@ -140,8 +142,7 @@ export async function launchStealth(cfg: EnvConfig, profile: ViewportProfile): P
 
   let browser: Browser;
   try {
-    await waitForCdp(port, chrome);
-    if (spawnError) throw spawnError;
+    await waitForCdp(port, chrome, () => spawnError);
     browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   } catch (e) {
     await killChrome(chrome);
@@ -151,9 +152,9 @@ export async function launchStealth(cfg: EnvConfig, profile: ViewportProfile): P
     );
   }
 
-  let context;
+  let context: BrowserContext;
   try {
-    context = await browser.newContext(profile.contextOptions);
+    context = await browser.newContext({ ...profile.contextOptions, baseURL: cfg.baseUrl });
   } catch (e) {
     await browser.close().catch(() => undefined);
     await killChrome(chrome);

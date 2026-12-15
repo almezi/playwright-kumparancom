@@ -8,17 +8,18 @@
     "test:desktop": "cross-env PROFILE=desktop cucumber-js",
     "test:mobile": "cross-env PROFILE=mobile cucumber-js",
     "test:stealth": "cross-env STEALTH=true cucumber-js",
-    "test:parallel": "cucumber-js --parallel 2",
     "flaky": "ts-node scripts/flakySummary.ts",
     "test:tag": "cucumber-js --tags",
     "unit": "vitest run"
   },
   "dependencies": {
     "@cucumber/cucumber": "^13.3.0",
+    "dotenv": "^18.0.10",
+    "playwright": "^1.66.0"
+  },
+  "devDependencies": {
     "@types/node": "^24.19.5",
     "cross-env": "^10.1.0",
-    "dotenv": "^18.0.10",
-    "playwright": "^1.66.0",
     "ts-node": "^10.9.2",
     "typescript": "~6.0.3",
     "vite": "^8.4.3",

@@ -27,6 +27,11 @@ export class ChannelPage extends BasePage {
     const loc = this.qaOr('main-section', this.page.locator('main')).getByText(text).first();
     return loc.waitFor({ state: 'visible' }).then(() => true, () => false);
   }
+  /** Waits for `text` to appear in the main area; falls back to checking the final page text. */
+  async showsText(text: string): Promise<boolean> {
+    if (await this.waitForNotFoundText(text)) return true;
+    return (await this.bodyText()).includes(text);
+  }
   async bodyText(): Promise<string> {
     // `main-section` per the Locator_Map; fallback: `main` landmark, then `body` (scoped CSS).
     const main = this.qaOr('main-section', this.page.locator('main')).first();

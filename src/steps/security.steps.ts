@@ -2,7 +2,11 @@ import { Given, When, Then } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 import { HomePage } from '../pages/HomePage';
+import { sessionCookies } from '../support/cookies';
 import type { CustomWorld } from '../support/world';
+
+/** How long to wait for a redirect to settle before asserting the final path. */
+const REDIRECT_SETTLE_MS = 3500;
 
 const dialogs = new WeakMap<Page, string[]>();
 
@@ -45,15 +49,13 @@ Then(
   'the final URL path should equal the property {string}',
   async function (this: CustomWorld, key: string) {
     const expected = this.props.get(key);
-    await this.page.waitForURL((u) => u.pathname === expected, { timeout: 3500 }).catch(() => undefined);
+    await this.page.waitForURL((u) => u.pathname === expected, { timeout: REDIRECT_SETTLE_MS }).catch(() => undefined);
     assert.equal(new URL(this.page.url()).pathname, expected);
   },
 );
 
 Then('the browser context should hold no authentication cookie', async function (this: CustomWorld) {
-  const pattern = new RegExp(this.props.get('security.auth.cookie.pattern'), 'i');
-  const cookies = await this.session.context.cookies();
-  const offending = cookies.filter((c) => pattern.test(c.name)).map((c) => c.name);
+  const offending = await sessionCookies(this);
   assert.deepEqual(offending, [], `Auth-like cookies set for a guest: ${offending.join(', ')}`);
 });
 

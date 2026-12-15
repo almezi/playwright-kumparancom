@@ -7,25 +7,34 @@ export interface FlakyScenario {
   attempts: number;
 }
 
+/** The parts of a Cucumber message envelope this script reads. */
+interface Envelope {
+  pickle?: { id: string; name: string; tags?: { name: string }[] };
+  testCase?: { id: string; pickleId: string };
+  testCaseStarted?: { id: string; testCaseId: string };
+  testStepFinished?: { testCaseStartedId: string; testStepResult?: { status?: string } };
+}
+
 const BAD = new Set(['FAILED', 'AMBIGUOUS', 'UNDEFINED']);
 
 /** Finds scenarios whose last attempt passed after at least one failed attempt. */
 export function findFlaky(ndjson: string): FlakyScenario[] {
   const pickles = new Map<string, { name: string; tags: string[] }>();
   const testCaseToPickle = new Map<string, string>();
-  const startedToCase = new Map<string, string>();
-  // pickleId -> ordered attempts
-  const attempts = new Map<string, { startedId: string; failed: boolean }[]>();
+  // pickleId -> ordered ids of its attempts (testCaseStarted)
+  const attempts = new Map<string, string[]>();
   const startedIndex = new Map<string, { failed: boolean }>();
 
   for (const line of ndjson.split('\n')) {
     if (!line.trim()) continue;
-    let env: any;
+    let parsed: unknown;
     try {
-      env = JSON.parse(line);
+      parsed = JSON.parse(line);
     } catch {
       continue;
     }
+    if (typeof parsed !== 'object' || parsed === null) continue;
+    const env = parsed as Envelope;
     if (env.pickle) {
       pickles.set(env.pickle.id, {
         name: env.pickle.name,
@@ -37,15 +46,13 @@ export function findFlaky(ndjson: string): FlakyScenario[] {
       const s = env.testCaseStarted;
       const pickleId = testCaseToPickle.get(s.testCaseId);
       if (!pickleId) continue;
-      startedToCase.set(s.id, pickleId);
-      const entry = { failed: false };
-      startedIndex.set(s.id, entry);
+      startedIndex.set(s.id, { failed: false });
       const list = attempts.get(pickleId) ?? [];
-      list.push({ startedId: s.id, failed: false });
+      list.push(s.id);
       attempts.set(pickleId, list);
     } else if (env.testStepFinished) {
       const f = env.testStepFinished;
-      if (BAD.has(f.testStepResult?.status)) {
+      if (BAD.has(f.testStepResult?.status ?? '')) {
         const entry = startedIndex.get(f.testCaseStartedId);
         if (entry) entry.failed = true;
       }
@@ -55,7 +62,12 @@ export function findFlaky(ndjson: string): FlakyScenario[] {
   const result: FlakyScenario[] = [];
   for (const [pickleId, list] of attempts) {
     if (list.length < 2) continue;
-    const failedFlags = list.map((a) => startedIndex.get(a.startedId)!.failed);
+    // Skip attempts without a start record (out-of-order or malformed input).
+    const failedFlags = list.flatMap((id) => {
+      const attempt = startedIndex.get(id);
+      return attempt ? [attempt.failed] : [];
+    });
+    if (failedFlags.length < 2) continue;
     const last = failedFlags[failedFlags.length - 1];
     if (last || !failedFlags.some(Boolean)) continue;
     const pickle = pickles.get(pickleId);

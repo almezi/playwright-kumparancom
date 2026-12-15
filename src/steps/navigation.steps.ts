@@ -4,8 +4,6 @@ import type { BrowserContext, Page } from 'playwright';
 import { NavigationPage } from '../pages/NavigationPage';
 import type { CustomWorld } from '../support/world';
 
-const STEP_TIMEOUT_MS = 60_000;
-
 // TC-009 builds its own contexts with an explicit user agent on the session's browser.
 // State is kept in a WeakMap so the shared world class is not modified. Each context is
 // closed by the matching Then step, by the next When step, or by the After hook below,
@@ -29,7 +27,6 @@ function nav(world: CustomWorld): NavigationPage {
 
 When(
   'a fresh browser context with the user agent {string} opens the home path {string}',
-  { timeout: STEP_TIMEOUT_MS },
   async function (this: CustomWorld, uaKey: string, pathKey: string) {
     await closeUaContext(this);
     const browser = this.session.context.browser();
@@ -37,8 +34,8 @@ When(
     const userAgent = this.props.get(uaKey);
     const isMobileUa = /mobile/i.test(userAgent);
     const context = await browser.newContext({
+      ...this.profile.contextOptions,
       userAgent,
-      viewport: isMobileUa ? { width: 393, height: 852 } : { width: 1366, height: 768 },
       isMobile: isMobileUa,
       hasTouch: isMobileUa,
     });
@@ -57,7 +54,6 @@ When(
 
 Then(
   'that context should end on the host {string}',
-  { timeout: STEP_TIMEOUT_MS },
   async function (this: CustomWorld, hostKey: string) {
     const state = uaStates.get(this);
     assert.ok(state, 'No user-agent context has opened a page yet');
@@ -81,7 +77,6 @@ After(async function (this: CustomWorld) {
 
 When(
   'I click the home page link to {string}',
-  { timeout: STEP_TIMEOUT_MS },
   async function (this: CustomWorld, hrefKey: string) {
     await nav(this).clickLinkEndingWith(this.props.get(hrefKey));
   },
@@ -89,23 +84,21 @@ When(
 
 When(
   'I navigate to {string} in the same tab',
-  { timeout: STEP_TIMEOUT_MS },
   async function (this: CustomWorld, pathKey: string) {
     this.lastResponse = await nav(this).open(this.props.get(pathKey));
   },
 );
 
-When('I go back in browser history', { timeout: STEP_TIMEOUT_MS }, async function (this: CustomWorld) {
+When('I go back in browser history', async function (this: CustomWorld) {
   await nav(this).back();
 });
 
-When('I go forward in browser history', { timeout: STEP_TIMEOUT_MS }, async function (this: CustomWorld) {
+When('I go forward in browser history', async function (this: CustomWorld) {
   await nav(this).forward();
 });
 
 Then(
   'the browser location path should equal {string}',
-  { timeout: STEP_TIMEOUT_MS },
   async function (this: CustomWorld, pathKey: string) {
     assert.equal(await nav(this).currentPath(), this.props.get(pathKey));
   },

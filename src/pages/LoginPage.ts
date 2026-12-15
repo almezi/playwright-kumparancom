@@ -1,6 +1,9 @@
 import type { Locator } from 'playwright';
 import { BasePage } from './BasePage';
 
+/** How long to wait for the optional logout confirmation before assuming there is none. */
+const CONFIRM_DIALOG_WAIT_MS = 2000;
+
 /** Login page and logged-in header. Locators follow docs/locator-map.md. */
 export class LoginPage extends BasePage {
   /** Email input. No data-qa-id; fallback: ARIA role and name, then placeholder. */
@@ -85,7 +88,12 @@ export class LoginPage extends BasePage {
     await logout.click();
     // Confirmation dialog, if the site shows one. No data-qa-id; fallback: ARIA role and name.
     const confirm = this.page.getByRole('button', { name: /^(ya|keluar|logout)/i }).last();
-    if (await confirm.isVisible()) await confirm.click();
+    try {
+      await confirm.waitFor({ state: 'visible', timeout: CONFIRM_DIALOG_WAIT_MS });
+    } catch {
+      return; // no confirmation dialog this time
+    }
+    await confirm.click();
   }
 
   /** Make the "Masuk" link visible (opens the drawer on mobile) and return it. */

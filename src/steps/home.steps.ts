@@ -5,15 +5,13 @@ import { HomePage } from '../pages/HomePage';
 import { getConfig } from '../support/config';
 import type { CustomWorld } from '../support/world';
 
-// Immutable settings read once; explicit step timeouts so these steps never fall back to Cucumber's 5 s default.
-const { timeoutMs, stepTimeoutMs } = getConfig();
-const STEP = { timeout: stepTimeoutMs };
-
-const linkCountBefore = new WeakMap<CustomWorld, number>();
+// Wait budget from the validated config.
+const { timeoutMs } = getConfig();
+/** Wait after each scroll for lazy-loaded links; stops early when no more content loads. */
+const SCROLL_WAIT_MS = 5000;
 
 Then(
   'the home page should have navigation links for the targets in {string}',
-  STEP,
   async function (this: CustomWorld, key: string) {
     const home = new HomePage(this.page, this.profile);
     for (const target of this.props.getList(key)) {
@@ -22,7 +20,7 @@ Then(
   },
 );
 
-Then('the home page should have article links', STEP, async function (this: CustomWorld) {
+Then('the home page should have article links', async function (this: CustomWorld) {
   const home = new HomePage(this.page, this.profile);
   await home.waitForArticleCard(timeoutMs);
   assert.ok((await home.countArticleLinks()) > 0, 'No article links found');
@@ -30,23 +28,22 @@ Then('the home page should have article links', STEP, async function (this: Cust
 
 When(
   'I scroll the home page down the number of times in {string}',
-  STEP,
   async function (this: CustomWorld, key: string) {
     const home = new HomePage(this.page, this.profile);
-    linkCountBefore.set(this, await home.countLinks());
-    await home.scrollDown(Number(this.props.get(key)));
+    this.linkCountBefore = await home.countLinks();
+    await home.scrollDown(Number(this.props.get(key)), SCROLL_WAIT_MS);
   },
 );
 
-Then('the home page link count should have increased', STEP, async function (this: CustomWorld) {
+Then('the home page link count should have increased', async function (this: CustomWorld) {
   const home = new HomePage(this.page, this.profile);
-  const before = linkCountBefore.get(this) ?? 0;
+  const before = this.linkCountBefore;
   await home.waitForLinkCountAbove(before, timeoutMs).catch(() => undefined);
   const after = await home.countLinks();
   assert.ok(after > before, `Link count did not increase (${before} -> ${after})`);
 });
 
-Then('the home page should not overflow horizontally', STEP, async function (this: CustomWorld) {
+Then('the home page should not overflow horizontally', async function (this: CustomWorld) {
   const home = new HomePage(this.page, this.profile);
   await home.waitForNoHorizontalOverflow(timeoutMs);
   const { scrollWidth, clientWidth } = await home.getOverflow();

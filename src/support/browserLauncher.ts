@@ -1,4 +1,4 @@
-import { chromium, BrowserContext } from 'playwright';
+import { chromium, type BrowserContext } from 'playwright';
 import type { EnvConfig } from './config';
 import type { ViewportProfile } from './profiles';
 import { launchStealth } from './stealthChrome';
@@ -19,7 +19,7 @@ export async function launchSession(
   const browser = await chromium.launch({ headless: cfg.headless });
   let context: BrowserContext;
   try {
-    context = await browser.newContext(profile.contextOptions);
+    context = await browser.newContext({ ...profile.contextOptions, baseURL: cfg.baseUrl });
   } catch (err) {
     await browser.close().catch(() => undefined);
     throw err;

@@ -1,5 +1,6 @@
 import type { Response } from 'playwright';
-import { BasePage } from './BasePage';
+import { isArticlePath } from '../support/articlePath';
+import { BasePage, cssString } from './BasePage';
 
 export class HomePage extends BasePage {
   async open(path = '/'): Promise<Response | null> {
@@ -14,7 +15,14 @@ export class HomePage extends BasePage {
   private navLinks(target: string) {
     const t = target.replace(/^\/+/, '');
     // Fallback: stable attribute (href); the map lists no data-qa-id on these links.
-    return this.page.locator(`a[href="/${t}"], a[href^="/${t}/"], a[href^="/${t}?"], a[href$="kumparan.com/${t}"]`);
+    return this.page.locator(
+      [
+        `a[href=${cssString(`/${t}`)}]`,
+        `a[href^=${cssString(`/${t}/`)}]`,
+        `a[href^=${cssString(`/${t}?`)}]`,
+        `a[href$=${cssString(`kumparan.com/${t}`)}]`,
+      ].join(', '),
+    );
   }
 
   /**
@@ -45,18 +53,16 @@ export class HomePage extends BasePage {
       .catch(() => undefined); // the Then step asserts the final values
   }
 
-  /** Article card link `media-card-media`; fallback: stable attribute `a[href]` with the article path pattern. */
+  /** Waits for an article card link (`media-card-media`). No fallback: the caller asserts on the article link count. */
   async waitForArticleCard(timeout: number): Promise<void> {
     await this.qa('media-card-media').first().waitFor({ state: 'attached', timeout }).catch(() => undefined);
   }
 
   async countArticleLinks(): Promise<number> {
-    return this.page.evaluate(() =>
-      Array.from(document.querySelectorAll('a[href]')).filter((a) => {
-        const path = new URL((a as HTMLAnchorElement).href, location.href).pathname;
-        return /^\/[^/]+\/[^/]+-[A-Za-z0-9]{8,}$/.test(path);
-      }).length,
+    const paths = await this.page.$$eval('a[href]', (as) =>
+      as.map((a) => new URL((a as HTMLAnchorElement).href, location.href).pathname),
     );
+    return paths.filter(isArticlePath).length;
   }
 
   async countLinks(): Promise<number> {
@@ -74,13 +80,14 @@ export class HomePage extends BasePage {
     await this.page.waitForFunction((c) => document.querySelectorAll('a[href]').length > c, n, { timeout });
   }
 
-  async scrollDown(times: number): Promise<void> {
+  /** Scrolls to the bottom `times` times, waiting up to `waitMs` after each for more links to load. */
+  async scrollDown(times: number, waitMs: number): Promise<void> {
     for (let i = 0; i < times; i++) {
       const before = await this.countLinks();
       await this.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       // Condition wait (no fixed sleep): a bounded wait for more links; the Then step asserts the outcome.
       await this.page
-        .waitForFunction((n) => document.querySelectorAll('a[href]').length > n, before, { timeout: 5000 })
+        .waitForFunction((n) => document.querySelectorAll('a[href]').length > n, before, { timeout: waitMs })
         .catch(() => undefined);
     }
   }

@@ -1,14 +1,9 @@
 import type { Response } from 'playwright';
+import { isArticlePath } from '../support/articlePath';
 import { BasePage } from './BasePage';
 
-// Article links look like /<author>/<slug>-<id>; these first segments are not articles.
-const NON_ARTICLE_SEGMENTS = new Set([
-  'topic', 'channel', 'user', 'breakingnews', 'feed', 'video-story', 'audio-story',
-  'kumparan-plus', 'opini-cerita', 'search', 'login', 'register', 'trending', 'tag',
-]);
-
 export class ArticlePage extends BasePage {
-  private async hrefsOnHome(): Promise<string[]> {
+  private async currentHrefs(): Promise<string[]> {
     // `media-card-media` per the Locator_Map; fallback: stable attribute `a[href]`.
     await this.qaOr('media-card-media', this.page.locator('a[href]')).first().waitFor({ state: 'attached' });
     return this.page.$$eval('a[href]', (as) => as.map((a) => (a as HTMLAnchorElement).href));
@@ -24,12 +19,10 @@ export class ArticlePage extends BasePage {
   }
 
   async findFirstArticleHref(): Promise<string> {
-    const hrefs = await this.hrefsOnHome();
+    const hrefs = await this.currentHrefs();
     const found = hrefs.find((h) => {
       const p = this.toPath(h);
-      if (!p) return false;
-      const parts = p.split('/').filter(Boolean);
-      return parts.length === 2 && !NON_ARTICLE_SEGMENTS.has(parts[0]) && /-[0-9A-Za-z]{8,}$/.test(parts[1]);
+      return p !== undefined && isArticlePath(p);
     });
     if (!found) throw new Error('No article link found on the page');
     return found;
@@ -39,7 +32,7 @@ export class ArticlePage extends BasePage {
     // Topic links render after the article cards on mobile, so wait for one first.
     // No data-qa-id per the Locator_Map; fallback: stable attribute `a[href^="/topic/"]`.
     await this.page.locator('a[href^="/topic/"], a[href*="kumparan.com/topic/"]').first().waitFor({ state: 'attached' });
-    const hrefs = await this.hrefsOnHome();
+    const hrefs = await this.currentHrefs();
     const found = hrefs.find((h) => this.toPath(h)?.startsWith('/topic/'));
     if (!found) throw new Error('No /topic/* link found on the page');
     return found;

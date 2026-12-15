@@ -1,6 +1,8 @@
 import type { Locator, Page, Response } from 'playwright';
-import { getConfig } from '../support/config';
 import type { ProfileName, ViewportProfile } from '../support/profiles';
+
+/** Quotes a value for use inside a CSS attribute selector. */
+export const cssString = (value: string): string => JSON.stringify(value);
 
 export type QaId = string | { desktop: string; mobile: string };
 
@@ -26,8 +28,8 @@ export class BasePage {
   }
 
   async goto(path: string): Promise<Response | null> {
-    const url = /^https?:\/\//i.test(path) ? path : new URL(path, getConfig().baseUrl).toString();
-    return this.page.goto(url, { waitUntil: 'domcontentloaded' });
+    // Relative paths resolve against the context's baseURL (set from BASE_URL when the session is launched).
+    return this.page.goto(path, { waitUntil: 'domcontentloaded' });
   }
 
   async title(): Promise<string> {

@@ -1,4 +1,4 @@
-import { World, setWorldConstructor, type IWorldOptions } from '@cucumber/cucumber';
+import { World, setWorldConstructor } from '@cucumber/cucumber';
 import type { Page, Response } from 'playwright';
 import type { BrowserSession } from './browserLauncher';
 import type { EnvConfig } from './config';
@@ -23,34 +23,25 @@ export class CustomWorld extends World {
   config!: EnvConfig;
   lastResponse: Response | null = null;
   loggedIn = false;
-  props: Properties = Properties.load();
+  /** Number of links on the home page before scrolling (home steps). */
+  linkCountBefore = 0;
 
-  private pageObjects?: Partial<PageObjects>;
+  private properties?: Properties;
+  private pageObjects?: PageObjects;
 
-  constructor(options: IWorldOptions) {
-    super(options);
+  /** Test data, loaded on first use so a broken file only fails the scenarios that read it. */
+  get props(): Properties {
+    return (this.properties ??= Properties.load());
   }
 
-  /** Page_Objects built lazily for this scenario's page. */
+  /** Page_Objects built once, on first use, for this scenario's page. */
   get pages(): PageObjects {
-    const cache = (this.pageObjects ??= {});
-    const world = this;
-    const make = <K extends keyof PageObjects>(key: K, create: () => PageObjects[K]): PageObjects[K] =>
-      (cache[key] ??= create()) as PageObjects[K];
-    return {
-      get home() {
-        return make('home', () => new HomePage(world.page, world.profile));
-      },
-      get article() {
-        return make('article', () => new ArticlePage(world.page, world.profile));
-      },
-      get channel() {
-        return make('channel', () => new ChannelPage(world.page, world.profile));
-      },
-      get navigation() {
-        return make('navigation', () => new NavigationPage(world.page, world.profile));
-      },
-    };
+    return (this.pageObjects ??= {
+      home: new HomePage(this.page, this.profile),
+      article: new ArticlePage(this.page, this.profile),
+      channel: new ChannelPage(this.page, this.profile),
+      navigation: new NavigationPage(this.page, this.profile),
+    });
   }
 }
 

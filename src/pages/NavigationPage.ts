@@ -1,20 +1,27 @@
 import type { Response } from 'playwright';
-import { BasePage } from './BasePage';
+import { BasePage, cssString } from './BasePage';
+
+const withoutTrailingSlash = (path: string): string => path.replace(/\/+$/, '') || '/';
 
 export class NavigationPage extends BasePage {
   async open(path: string): Promise<Response | null> {
     return this.goto(path);
   }
 
-  /** Clicks the first visible link whose href ends with the given path. */
+  /** Clicks the first visible link to `href` (trailing slash ignored) and waits until the URL path matches. */
   async clickLinkEndingWith(href: string): Promise<void> {
-    // data-qa-id container per the Locator_Map; the link itself has no id, so fall back to
-    // the stable href attribute inside it.
+    // data-qa-id container per the Locator_Map; the links have no id, so fall back to the
+    // stable href attribute inside it. The same normalization drives the lookup and the wait.
     const container = this.qa({ desktop: 'first-sub-navbar', mobile: 'navbar' });
-    // Links have no data-qa-id; fallback: stable href attribute inside the container.
-    const link = container.locator(`a[href$="${href}"]:visible`).first();
+    const wanted = withoutTrailingSlash(href);
+    const link = container
+      .locator(`a[href$=${cssString(wanted)}]:visible, a[href$=${cssString(`${wanted}/`)}]:visible`)
+      .first();
     await link.waitFor({ state: 'visible' });
-    await Promise.all([this.page.waitForURL((u) => u.pathname === href), link.click()]);
+    await Promise.all([
+      this.page.waitForURL((u) => withoutTrailingSlash(u.pathname) === wanted),
+      link.click(),
+    ]);
   }
 
   async currentPath(): Promise<string> {

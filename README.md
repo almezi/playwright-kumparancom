@@ -4,7 +4,7 @@ Playwright, TypeScript and Cucumber BDD tests for kumparan.com. The same scenari
 
 ## Setup
 
-Requirements: Node.js 18 or later. Real Chrome is needed only for stealth mode.
+Requirements: Node.js 22 or later. Real Chrome is needed only for stealth mode.
 
 ```bash
 npm install
@@ -35,7 +35,6 @@ cp .env.example .env   # then adjust values
 | `npm run test:desktop` | Desktop profile |
 | `npm run test:mobile` | Mobile profile |
 | `npm run test:stealth` | Run with `STEALTH=true` |
-| `npm run test:parallel` | Run with 2 parallel workers |
 | `npm run test:tag -- "@smoke"` | Run scenarios that match a tag expression, for example `"@P0 and not @flaky"` |
 | `npm run flaky` | Print the flaky summary of the last run |
 | `npm run unit` | Unit tests (Vitest) for config, profiles, properties, credentials and the flaky summary |
@@ -95,7 +94,7 @@ The per-page, per-profile list of elements, ids and fallbacks is in [docs/locato
 
 ## Execution strategy
 
-**Parallel execution.** `PARALLEL` (default 2) is passed to the Cucumber `parallel` option. Each worker is a separate process with its own browser. Scenarios share no mutable state, so they can run in any order and with any worker count. `npm run test:parallel` forces 2 workers.
+**Parallel execution.** `PARALLEL` (default 2) is passed to the Cucumber `parallel` option. Each worker is a separate process with its own browser. Scenarios share no mutable state, so they can run in any order and with any worker count.
 
 **Isolation and data cleanup.** Each scenario gets its own World, browser, and context with no cookies, local storage, or session storage. Network routes are registered on that scenario's context only. A scenario that logs in does so inside its own context and logs out in `After` before the context closes. In `After`, each cleanup step (logout, tracing, context, browser, temporary directory) runs in its own `try`, so one failure does not skip the others, whether the scenario passed or failed. In stealth mode each scenario starts its own Chrome with its own debugging port and temporary user data directory, and both are removed afterward.
 

@@ -1,7 +1,7 @@
 import { When, Then } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import type { APIResponse } from 'playwright';
-import { getConfig } from '../support/config';
+import { scenarioState } from '../support/scenarioState';
 import type { CustomWorld } from '../support/world';
 
 interface HttpState {
@@ -12,21 +12,10 @@ interface HttpState {
   dclMs?: number;
 }
 
-// Per-scenario state keyed by World, so world.ts stays untouched.
-const state = new WeakMap<CustomWorld, HttpState>();
-
-function stateOf(world: CustomWorld): HttpState {
-  let s = state.get(world);
-  if (!s) {
-    s = {};
-    state.set(world, s);
-  }
-  return s;
-}
+const stateOf = scenarioState<HttpState>(() => ({}));
 
 When(
   'I request the site resources {string} and {string}',
-  { timeout: getConfig().stepTimeoutMs },
   async function (this: CustomWorld, robotsKey: string, sitemapKey: string) {
     const base = this.config.baseUrl;
     const request = this.session.context.request;
@@ -37,69 +26,52 @@ When(
   },
 );
 
-Then(
-  'both resources should respond with status {int}',
-  { timeout: getConfig().stepTimeoutMs },
-  function (this: CustomWorld, status: number) {
-    const s = stateOf(this);
-    assert.ok(s.robots && s.sitemap, 'Resources were not requested');
-    assert.equal(s.robots.status(), status, `robots.txt status (${s.robots.url()})`);
-    assert.equal(s.sitemap.status(), status, `sitemap.xml status (${s.sitemap.url()})`);
-  },
-);
+Then('both resources should respond with status {int}', function (this: CustomWorld, status: number) {
+  const s = stateOf(this);
+  assert.ok(s.robots && s.sitemap, 'Resources were not requested');
+  assert.equal(s.robots.status(), status, `robots.txt status (${s.robots.url()})`);
+  assert.equal(s.sitemap.status(), status, `sitemap.xml status (${s.sitemap.url()})`);
+});
 
-Then('the robots file should reference the sitemap', { timeout: getConfig().stepTimeoutMs }, function (this: CustomWorld) {
+Then('the robots file should reference the sitemap', function (this: CustomWorld) {
   const s = stateOf(this);
   assert.ok(s.robotsBody !== undefined, 'robots.txt was not requested');
   assert.match(s.robotsBody, /^\s*sitemap\s*:/im, 'robots.txt has no Sitemap directive');
 });
 
-When(
-  'I request the plain HTTP home URL without following redirects',
-  { timeout: getConfig().stepTimeoutMs },
-  async function (this: CustomWorld) {
-    stateOf(this).redirect = await this.session.context.request.get(this.props.get('http.url'), {
-      maxRedirects: 0,
-    });
-  },
-);
+When('I request the plain HTTP home URL without following redirects', async function (this: CustomWorld) {
+  stateOf(this).redirect = await this.session.context.request.get(this.props.get('http.url'), {
+    maxRedirects: 0,
+  });
+});
 
-Then(
-  'the HTTP response should be a redirect to an https location',
-  { timeout: getConfig().stepTimeoutMs },
-  function (this: CustomWorld) {
-    const res = stateOf(this).redirect;
-    assert.ok(res, 'No redirect response recorded');
-    assert.ok(res.status() >= 300 && res.status() < 400, `Expected 3xx, got ${res.status()}`);
-    const location = res.headers()['location'];
-    assert.ok(location, 'Redirect has no Location header');
-    assert.ok(/^https:\/\//i.test(location), `Location is not https: ${location}`);
-  },
-);
+Then('the HTTP response should be a redirect to an https location', function (this: CustomWorld) {
+  const res = stateOf(this).redirect;
+  assert.ok(res, 'No redirect response recorded');
+  assert.ok(res.status() >= 300 && res.status() < 400, `Expected 3xx, got ${res.status()}`);
+  const location = res.headers()['location'];
+  assert.ok(location, 'Redirect has no Location header');
+  assert.ok(/^https:\/\//i.test(location), `Location is not https: ${location}`);
+});
 
-When(
-  'I measure the DOMContentLoaded time of the page',
-  { timeout: getConfig().stepTimeoutMs },
-  async function (this: CustomWorld) {
-    // Condition wait: the event-end timestamp is 0 until the DCL handlers finish.
-    await this.page.waitForFunction(
-      () => {
-        const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-        return !!nav && nav.domContentLoadedEventEnd > 0;
-      },
-      undefined,
-      { timeout: this.config.timeoutMs },
-    );
-    stateOf(this).dclMs = await this.page.evaluate(() => {
-      const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
-      return nav.domContentLoadedEventEnd - nav.startTime;
-    });
-  },
-);
+When('I measure the DOMContentLoaded time of the page', async function (this: CustomWorld) {
+  // Condition wait: the event-end timestamp is 0 until the DCL handlers finish.
+  await this.page.waitForFunction(
+    () => {
+      const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+      return !!nav && nav.domContentLoadedEventEnd > 0;
+    },
+    undefined,
+    { timeout: this.config.timeoutMs },
+  );
+  stateOf(this).dclMs = await this.page.evaluate(() => {
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+    return nav.domContentLoadedEventEnd - nav.startTime;
+  });
+});
 
 Then(
   'the DOMContentLoaded time should be below the property {string} milliseconds',
-  { timeout: getConfig().stepTimeoutMs },
   function (this: CustomWorld, key: string) {
     const max = Number(this.props.get(key));
     const dcl = stateOf(this).dclMs;

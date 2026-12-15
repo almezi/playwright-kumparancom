@@ -4,28 +4,26 @@ import { ArticlePage } from '../pages/ArticlePage';
 import { HomePage } from '../pages/HomePage';
 import type { CustomWorld } from '../support/world';
 
-// Cucumber's default step timeout is 5s; real-site navigation needs longer.
-const NAV = { timeout: 60_000 };
 
-When('I open the first article link found on the home page', NAV, async function (this: CustomWorld) {
+When('I open the first article link found on the home page', async function (this: CustomWorld) {
   await new HomePage(this.page, this.profile).open(this.props.get('home.path'));
   const article = new ArticlePage(this.page, this.profile);
   this.lastResponse = await article.openHref(await article.findFirstArticleHref());
 });
 
-When('I open the first topic link found on the home page', NAV, async function (this: CustomWorld) {
+When('I open the first topic link found on the home page', async function (this: CustomWorld) {
   await new HomePage(this.page, this.profile).open(this.props.get('home.path'));
   const article = new ArticlePage(this.page, this.profile);
   this.lastResponse = await article.openHref(await article.findFirstTopicHref());
 });
 
-Then('the article og:title and og:image should not be empty', NAV, async function (this: CustomWorld) {
+Then('the article og:title and og:image should not be empty', async function (this: CustomWorld) {
   const article = new ArticlePage(this.page, this.profile);
   assert.notEqual((await article.metaContent('og:title')).trim(), '', 'og:title is empty');
   assert.notEqual((await article.metaContent('og:image')).trim(), '', 'og:image is empty');
 });
 
-Then('the canonical URL should contain the article path', NAV, async function (this: CustomWorld) {
+Then('the canonical URL should contain the article path', async function (this: CustomWorld) {
   const article = new ArticlePage(this.page, this.profile);
   const canonical = await article.canonicalHref();
   const path = article.currentPath();
